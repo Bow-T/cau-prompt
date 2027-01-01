@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Câu prompt</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1d1d1b; --soft: #5d5c57; --line: #85837b; --hair: #dcdad2; --fill: #f4f3ee; --paper: #fff; --bad: #b3261e; --hole: #fff0b8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #f1efe8; --soft: #b5b2a8; --line: #87847a; --hair: #3a3934; --fill: #282722; --paper: #1b1a17; --bad: #ff9d94; --hole: #574a14; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 14px/1.5 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 224px minmax(260px, 1fr) minmax(300px, 1.25fr); min-height: 100vh; }
+  main > * { min-width: 0; padding: 20px; }
+  main > :not(.out) { border-right: 1px solid var(--hair); }
+  h2 { margin: 0; font-size: 16px; line-height: 1.35; }
+  h3 { margin: 16px 0 4px; font-size: 12px; font-weight: 600; color: var(--soft); }
+  nav h3:first-child { margin-top: 0; }
+  p { margin: 4px 0 0; }
+  .soft { color: var(--soft); font-size: 12.5px; }
+  .bad { color: var(--bad); font-size: 12.5px; }
+  button { min-height: 36px; padding: 6px 14px; font: inherit; font-weight: 600; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  button:hover { background: var(--fill); }
+  button.main { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+  button.main:hover { opacity: .88; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.link { min-height: 28px; padding: 2px 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+  button.link:hover { background: none; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  nav button.pick { display: block; width: 100%; margin: 2px 0; padding: 7px 10px; font-weight: 500; text-align: left; border-color: transparent; overflow-wrap: anywhere; }
+  nav button.pick[aria-pressed="true"] { font-weight: 650; background: var(--fill); border-color: var(--line); }
+  nav .add { width: 100%; margin-top: 8px; }
+  .field { margin-top: 16px; }
+  .field label { display: block; margin-bottom: 4px; font-weight: 600; }
+  .field label i { font-weight: 400; font-style: normal; color: var(--soft); }
+  .check label { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+  input:not([type]), select, textarea { width: 100%; min-height: 38px; padding: 7px 10px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+  textarea { min-height: 84px; resize: vertical; }
+  #text { min-height: 300px; }
+  ::placeholder { color: var(--soft); opacity: 1; }
+  [aria-invalid="true"] { border-color: var(--bad) !important; }
+  .tickets { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--soft); }
+  .tickets li { overflow-wrap: anywhere; }
+  .tickets b { color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+  #prompt { margin: 12px 0 0; padding: 14px 16px; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--fill); border-radius: 8px; }
+  #prompt mark { padding: 1px 3px; color: inherit; background: var(--hole); border-radius: 4px; }
+  .out { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; }
+  .acts { position: sticky; top: 0; z-index: 1; margin: 12px 0 0; padding: 4px 0; background: var(--paper); }
+  [hidden] { display: none !important; }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    main > section { border-right: 0 !important; }
+    nav { grid-row: 1 / 3; }
+    .out { position: static; max-height: none; grid-column: 2; border-top: 1px solid var(--hair); }
+  }
+  @media (max-width: 640px) {
+    main { display: block; }
+    main > * { padding: 16px; }
+    nav { border-right: 0 !important; }
+    main > * + * { border-top: 1px solid var(--hair); }
+    nav .list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    nav button.pick { min-height: 44px; margin: 0; border-color: var(--hair); }
+    button, input:not([type]), select { min-height: 44px; }
+    button.link { min-height: 44px; }
+    .check label { min-height: 44px; }
+    input:not([type]), select, textarea { font-size: 16px; }
+  }
+</style>
+
+<main>
+  <nav aria-label="Mẫu câu prompt">
+    <h3>Mẫu có sẵn</h3>
+    <div class="list" id="builtin"></div>
+    <h3>Mẫu của dự án</h3>
+    <div class="list" id="own"></div>
+    <p class="soft" id="own-note">Đang tải…</p>
+    <button type="button" class="link" id="own-retry" hidden>Thử lại</button>
+    <button type="button" class="add" id="add">Thêm mẫu</button>
+  </nav>
+
+  <section id="fill" aria-live="off">
+    <h2 id="name"></h2>
+    <p class="soft" id="when"></p>
+    <div id="fields"></div>
+    <div class="row">
+      <button type="button" class="link" id="copy-own">Chép thành mẫu riêng</button>
+      <button type="button" class="link" id="edit" hidden>Sửa mẫu</button>
+      <button type="button" class="link" id="remove" hidden>Xoá mẫu</button>
+    </div>
+    <p class="bad" id="own-error" role="alert"></p>
+  </section>
+
+  <section id="editor" hidden>
+    <h2 id="editor-name">Thêm mẫu</h2>
+    <p class="soft">Chỗ nào mỗi lần một khác thì viết trong ngoặc nhọn, ví dụ {Mã ticket}. Mỗi chỗ thành một ô để điền.</p>
+    <div class="field"><label for="title">Tên mẫu</label><input id="title" maxlength="60" placeholder="vd Hỏi BA về ticket"></div>
+    <div class="field"><label for="text">Câu prompt</label><textarea id="text" maxlength="5000" placeholder="Đọc ticket {Mã ticket} rồi soạn câu hỏi gửi BA về {Điều chưa rõ}."></textarea></div>
+    <p class="bad" id="save-error" role="alert"></p>
+    <div class="row"><button type="button" class="main" id="save">Lưu mẫu</button><button type="button" id="cancel">Huỷ</button></div>
+  </section>
+
+  <section class="out" aria-label="Câu prompt">
+    <h2>Câu prompt</h2>
+    <p class="soft" id="next">Bấm "Đưa vào ô chat": bow điền câu này vào khung soạn, bạn đọc lại rồi tự gửi.</p>
+    <div class="row acts" id="acts"><button type="button" class="main" id="draft">Đưa vào ô chat</button><button type="button" id="copy">Chép</button></div>
+    <p class="soft" id="said" role="status"></p>
+    <p class="bad" id="failed" role="alert"></p>
+    <div id="prompt"></div>
+  </section>
+</main>
+
+<script id="prompts">
+  // Phần thuần: mẫu và cách ghép câu. Test của bow chạy chính đoạn này.
+  const ticketField = { id: 'ticket', label: 'Mã ticket', kind: 'ticket', need: true, hint: 'vd ABC-123, hoặc dán link Jira' };
+  const lines = (...all) => all.filter((x) => typeof x === 'string').join('\n');
+
+  const TEMPLATES = [
+    {
+      id: 'test',
+      name: 'Test ticket',
+      when: 'Thử từng AC trên máy ảo hoặc trang web, không sửa code.',
+      note: 'Bật 🧪 Test ở khung soạn trước khi gửi, để AI mở được máy ảo hoặc trang web.',
+      fields: [
+        { ...ticketField, hint: 'vd ABC-123; mỗi lượt nên 1 đến 3 mã' },
+        { id: 'only', label: 'Chỉ test phần nào', kind: 'text', hint: 'vd AC3, màn Profile' },
+        { id: 'build', label: 'Môi trường, bản build', kind: 'text', hint: 'vd STG, bản build sáng nay' },
+      ],
+      // Giữ nguyên văn đề bài bow tự dựng khi chỉ gõ mã ticket ở 🧪 Test.
+      write: (v) => lines(
+        `Mục tiêu: Test ${v.ticket} theo từng Acceptance Criteria, tìm lỗi như một QC`,
+        'Phạm vi: CHỈ TEST. KHÔNG sửa code, không commit, không mở merge request; gặp lỗi thì ghi lại (bước tái hiện, mong đợi, thực tế) rồi test tiếp.',
+        v.only && `Chỉ test phần này: ${v.only}`,
+        v.build && `Môi trường, bản build cần test: ${v.build}`,
+        '',
+        'Tôi chỉ đưa mã ticket, nên trước khi chạm thiết bị bạn làm đủ 5 việc sau:',
+        '1. Luật đúng lúc này: đọc AC, rồi MỌI bình luận, ticket con, ticket liên kết và bug đã xong của ticket. Chỗ nào người có quyền chốt (PO / BA / khách / lead) đã đổi so với AC thì test theo bản chốt, ghi ai chốt, ngày nào, ở đâu. Hai nguồn nói khác nhau mà chưa ai chốt thì hỏi tôi.',
+        '2. Ca test QC đã viết: bình luận, tệp đính kèm, thư mục tài liệu test / spec trong repo. Có thì chạy hết các ca đó cùng với các vế của AC; tài liệu chưa duyệt chỉ để tham khảo.',
+        '3. Kết quả lần test trước (nhật ký phiên, sổ tay test, bình luận kết quả): điểm lần trước LỖI, chưa test được, hoặc ghi đã sửa thì thử TRƯỚC và thử kỹ.',
+        '4. Tài khoản và dữ liệu: dùng tài khoản test của dự án, xem chúng đang ở trạng thái nào. Thiếu dữ liệu thì tự tạo, đặt tên rõ là dữ liệu test. Xong trả tài khoản về như lúc đầu; không sửa hay xoá dữ liệu của người khác.',
+        '5. Môi trường: app / trang đang trỏ vào API nào, bản build từ nhánh và commit nào. Bản đang chạy cũ hơn code của ticket thì báo tôi trước, đừng chấm LỖI.',
+        '',
+        'Việc máy này không làm được (máy thật, tắt mạng, mã OTP, đổi dữ liệu ở server) thì hỏi tôi ngay lúc gặp, kèm từng bước tôi cần làm.',
+        'Báo cáo cuối: ngay sau câu đếm số điểm ở đầu, trước mọi khối `KẾT QUẢ:`, ghi tối đa 6 dòng: môi trường và bản build, tài khoản đã dùng, luật đã đổi so với AC (ai chốt, ngày nào), điểm lần trước lỗi hoặc chưa test nay ra sao. Không tìm thấy điều nào thì ghi rõ là không thấy.',
+        'Cách kiểm xong: mỗi AC tách thành từng điểm, điểm nào cũng có ĐẠT / LỖI / CHƯA THỬ ĐƯỢC kèm điều đã thấy trên màn hình; điểm chưa thử được nói rõ vướng gì và cần ai làm gì.',
+      ),
+    },
+    {
+      id: 'subtask',
+      name: 'Tạo sub-task',
+      when: 'Ghi lại việc đã làm, hoặc chia việc sắp làm, cho một hay nhiều ticket.',
+      note: 'Mỗi sub-task hiện một thẻ để bạn xem lại và bấm Cho phép, rồi mới lên Jira.',
+      fields: [
+        { ...ticketField, hint: 'vd ABC-123, ABC-124' },
+        { id: 'split', label: 'Số sub-task', kind: 'choice', options: ['Mỗi ticket 1 cái', 'Chia theo phần việc (BE, App, Admin…)'] },
+        { id: 'purpose', label: 'Sub-task để', kind: 'choice', options: ['Ghi lại việc đã làm', 'Giao việc sắp làm'] },
+        { id: 'who', label: 'Giao cho', kind: 'text', hint: 'để trống là giao cho bạn' },
+        { id: 'estimate', label: 'Ước lượng', kind: 'text', hint: 'vd 30m, 2h; để trống thì điền trên thẻ' },
+        { id: 'status', label: 'Trạng thái sau khi tạo', kind: 'choice', options: ['Để Jira tự đặt', 'In Progress', 'Done'] },
+        { id: 'qa', label: 'Kèm một sub-task cho QC', kind: 'check' },
+      ],
+      write: (v) => lines(
+        `Mục tiêu: Tạo sub-task trên Jira cho ${v.ticket}.`,
+        'Phạm vi: CHỈ ghi Jira. Không sửa code, không commit, không mở merge request.',
+        '',
+        v.split === 'Mỗi ticket 1 cái'
+          ? 'Số lượng: mỗi ticket đúng 1 sub-task.'
+          : 'Số lượng: mỗi ticket chia theo phần việc thật (BE, App, Admin…). Mỗi sub-task ghi rõ nó phủ AC nào; cộng lại phải phủ đủ mọi AC của ticket.',
+        v.purpose === 'Ghi lại việc đã làm'
+          ? 'Nội dung: ghi lại việc đã làm. Đọc ticket, bình luận và các merge request đã gộp của ticket rồi mới viết, có nêu số merge request. Phần nào chưa gộp thì ghi rõ là chưa.'
+          : 'Nội dung: việc sắp làm. Đọc ticket, bình luận và code hiện tại rồi mới viết: làm gì, ở màn hoặc API nào, cách kiểm xong.',
+        'Tiêu đề và mô tả: tiếng Anh. Tiêu đề mở đầu bằng [BE], [App] hoặc [Admin].',
+        `Các ô: giao cho ${v.who || 'tôi'}; Start date và Due date là hôm nay; ${v.estimate ? `Original estimate ${v.estimate}` : 'Original estimate để trống, tôi điền trên thẻ'}; priority theo ticket cha.`,
+        v.status === 'Để Jira tự đặt' ? 'Trạng thái: để Jira tự đặt, không chuyển.' : `Trạng thái: tạo xong thì chuyển sang ${v.status}.`,
+        v.qa ? 'QC: mỗi ticket thêm một sub-task cho QC, ghi từng AC cần thử và chỗ dev chưa thử được.' : 'QC: không tạo sub-task QA.',
+        '',
+        'Trước khi tạo: tìm sub-task đã có của từng ticket. Có cái trùng việc thì báo tôi, đừng tạo thêm.',
+        'Cách kiểm xong: đọc lại Jira, sub-task mới nằm đúng dưới ticket cha. Báo bằng bảng: ticket cha, sub-task kèm link, nội dung, estimate, trạng thái.',
+      ),
+    },
+    {
+      id: 'work',
+      name: 'Làm ticket',
+      when: 'Giao ticket cho AI làm tới khi mở merge request.',
+      fields: [
+        ticketField,
+        { id: 'only', label: 'Chỉ làm phần nào', kind: 'text', hint: 'để trống là cả ticket' },
+        { id: 'keep', label: 'Không được đụng', kind: 'text', hint: 'vd màn Thanh toán, API cũ' },
+      ],
+      write: (v) => lines(
+        `Mục tiêu: Làm xong ${v.ticket}, đủ mọi ý của Acceptance Criteria.`,
+        `Phạm vi: ${v.only || 'cả ticket'}. Không làm thêm việc ngoài ticket.`,
+        v.keep && `Không được đụng: ${v.keep}`,
+        '',
+        'Trước khi sửa: đọc AC, MỌI bình luận, ticket liên kết và thiết kế đính kèm. Bình luận của người có quyền chốt khác với AC thì làm theo bản chốt và nói rõ. Tách ticket thành từng ý rồi nêu kế hoạch ngắn.',
+        'Cách kiểm xong: mỗi ý có test hoặc đã chạy thử, ghi bằng chứng; ý nào chưa kiểm được thì nói rõ vì sao. Merge request đã mở, chưa gộp, kèm ghi chú bàn giao cho QC.',
+      ),
+    },
+    {
+      id: 'bug',
+      name: 'Sửa lỗi',
+      when: 'Có lỗi nhưng chưa có ticket, hoặc ticket ghi quá ngắn.',
+      fields: [
+        { id: 'wrong', label: 'Đang sai thế nào', kind: 'long', need: true, hint: 'vd bấm Lưu thì quay mãi, không báo gì' },
+        { id: 'right', label: 'Đúng ra phải thế nào', kind: 'long', need: true, hint: 'vd lưu xong, quay về danh sách' },
+        { id: 'steps', label: 'Làm sao để gặp lỗi', kind: 'long', hint: 'vd mở Hồ sơ, xoá số điện thoại, bấm Lưu' },
+        { id: 'where', label: 'Gặp ở đâu', kind: 'text', hint: 'vd Android, STG, tài khoản thường' },
+        { ...ticketField, need: false },
+      ],
+      write: (v) => lines(
+        `Mục tiêu: Sửa lỗi${v.ticket ? ` của ${v.ticket}` : ''}, sửa đúng nguyên nhân.`,
+        `Đang sai: ${v.wrong}`,
+        `Đúng ra: ${v.right}`,
+        v.steps && `Cách gặp lỗi: ${v.steps}`,
+        v.where && `Gặp ở: ${v.where}`,
+        '',
+        'Trước khi sửa: làm cho lỗi hiện ra (test đỏ hoặc chạy thử), nói nguyên nhân gốc kèm file:dòng, rồi tìm chỗ khác có cùng lỗi.',
+        'Phạm vi: chỉ sửa lỗi này, không dọn code xung quanh.',
+        'Cách kiểm xong: có test đỏ trước khi sửa và xanh sau khi sửa. Máy này không làm lỗi hiện ra được thì nói thẳng, đừng báo là đã xong.',
+      ),
+    },
+    {
+      id: 'check',
+      name: 'Kiểm ticket đã xong chưa',
+      when: 'So từng AC với code đang có. Chỉ đọc.',
+      fields: [ticketField, { id: 'look', label: 'Cần xem kỹ', kind: 'text', hint: 'vd các điểm BA chốt hôm qua' }],
+      write: (v) => lines(
+        `Mục tiêu: Kiểm ${v.ticket} đã làm xong thật chưa.`,
+        'Phạm vi: CHỈ ĐỌC. Không sửa code, không ghi Jira.',
+        v.look && `Cần xem kỹ: ${v.look}`,
+        '',
+        'Cách làm: lấy từng ý của AC và từng điểm đã chốt ở bình luận, so với code ở nhánh chính. Đừng tin trạng thái ticket hay lời báo cáo cũ.',
+        'Cách kiểm xong: câu đầu nói còn thiếu mấy ý. Sau đó là bảng, mỗi ý một dòng: đã xong / một phần / chưa, kèm file:dòng hoặc merge request làm bằng chứng. Chưa chắc thì ghi chưa rõ và cần xem gì.',
+      ),
+    },
+    {
+      id: 'answer',
+      name: 'Trả lời câu hỏi',
+      when: 'Ai đó hỏi trong ticket hoặc Slack, nhờ AI soạn câu trả lời.',
+      fields: [
+        { id: 'link', label: 'Link hoặc mã ticket', kind: 'text', need: true, hint: 'dán link Jira hoặc Slack' },
+        { id: 'mine', label: 'Ý của bạn', kind: 'long', hint: 'vd đồng ý phương án B, xong trong tuần này' },
+        { id: 'lang', label: 'Trả lời bằng', kind: 'choice', options: ['tiếng Anh', 'tiếng Việt'] },
+      ],
+      write: (v) => lines(
+        `Mục tiêu: Đọc ${v.link} và soạn câu trả lời cho câu hỏi đang chờ ở đó.`,
+        'Phạm vi: chỉ đọc và soạn. Không sửa code, không tự gửi; tôi đọc rồi tự gửi.',
+        v.mine && `Ý của tôi: ${v.mine}`,
+        '',
+        'Trước khi viết: đọc cả chuỗi trao đổi, xác định ai hỏi gì và câu nào chưa ai trả lời. Đối chiếu với ticket và code thật. Không chắc thì nói là không chắc, đừng đoán.',
+        `Câu trả lời: viết bằng ${v.lang}, ngắn, trả lời từng câu hỏi theo đúng thứ tự, dán được ngay.`,
+        'Viết riêng cho tôi: bằng chứng của mỗi ý (file:dòng, ticket, merge request) và việc dev còn phải làm, nếu có.',
+      ),
+    },
+  ];
+
+  /** Mã ticket trong chữ người dùng dán: mã trần (kể cả chữ thường) hoặc link Jira. */
+  function keysIn(text) {
+    const keys = [];
+    for (const word of String(text).split(/[\s,;]+/)) {
+      const found = word.includes('://')
+        ? [/[?&]selectedIssue=([a-z][a-z0-9]+-\d+)/i.exec(word) || /\/(?:browse|issues)\/([a-z][a-z0-9]+-\d+)/i.exec(word)].filter(Boolean)
+        : [...word.matchAll(/(?<![\p{L}\p{N}_-])([a-z][a-z0-9]+-\d+)(?![\p{L}\p{N}_-])/giu)];
+      for (const m of found) keys.push(m[1].toUpperCase());
+    }
+    return [...new Set(keys)];
+  }
+
+  const startValues = (t) => Object.fromEntries(t.fields.map((f) => [f.id, f.kind === 'choice' ? f.options[0] : f.kind === 'check' ? false : '']));
+  const valueOf = (f, v) => (f.kind === 'check' ? Boolean(v[f.id]) : f.kind === 'ticket' ? keysIn(v[f.id] || '').join(', ') : String(v[f.id] || '').trim());
+  const missing = (t, v) => t.fields.filter((f) => f.need && !valueOf(f, v));
+  /** Ô bắt buộc còn trống thì giữ chỗ bằng {Tên ô}; ô khác còn trống là `false`, để `lines` bỏ cả dòng ('' là dòng trống có chủ ý). */
+  const filled = (t, v) => Object.fromEntries(t.fields.map((f) => [f.id, valueOf(f, v) || (f.need ? `{${f.label}}` : false)]));
+  const promptOf = (t, v) => t.write(filled(t, v));
+
+  const HOLE = /\{(\p{L}[^{}\n]{0,39})\}/gu;
+  /** Mẫu của dự án từ dữ liệu đã lưu (người khác ghi được): sai khuôn thì bỏ. */
+  function ownTemplate(key, saved) {
+    const { name, text } = saved && typeof saved === 'object' ? saved : {};
+    if (typeof name !== 'string' || typeof text !== 'string' || !name.trim() || !text.trim()) return null;
+    const labels = [...new Set([...text.matchAll(HOLE)].map((m) => m[1].trim()))];
+    // Chỉ ô tên đúng kiểu "Mã ticket", "Ticket cũ" mới lọc lấy mã; "Câu hỏi về ticket", "Link hoặc mã ticket" là chữ tự do.
+    const fields = labels.map((label, i) => ({ id: `f${i}`, label, need: true, ...(/^(mã )?ticket( \S+)?$/i.test(label.normalize('NFC')) ? { kind: 'ticket', hint: ticketField.hint } : { kind: 'text' }) }));
+    return { id: key, name: name.trim(), when: '', fields, text, write: (v) => text.replace(HOLE, (_, label) => v[`f${labels.indexOf(label.trim())}`]) };
+  }
+  /** Câu prompt đang hiện thành chữ của một mẫu riêng: mã ticket thành ô trống, phần còn lại giữ nguyên. */
+  const toOwn = (t, v) => t.text || t.write({ ...filled(t, v), ...(t.fields.some((f) => f.id === 'ticket' && (f.need || valueOf(f, v))) ? { ticket: `{${ticketField.label}}` } : {}) });
+</script>
+
+<script>
+  // Cầu nối với bow: chép nguyên hàm này, trang không có đường nào khác ra ngoài. / Copy this bridge as is.
+  const bow=(op,args={})=>new Promise((ok,no)=>{if(parent===self)return no(new Error("Mở trang này trong bow"));const id=Math.random().toString(36).slice(2);const on=e=>{if(!e.data||e.data.bowReply!==id)return;removeEventListener("message",on);e.data.error?no(new Error(e.data.error)):ok(e.data.value)};addEventListener("message",on);parent.parent.postMessage({bow:op,id,args},"*")});
+
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+
+  let own = [];
+  let current = TEMPLATES[0];
+  const values = new Map();
+  /** Mã ticket đã dán: đổi mẫu không phải dán lại. */
+  let ticket = '';
+  /** Mẫu đang sửa: null = không mở ô sửa; key rỗng = mẫu mới. */
+  let editing = null;
+  const valuesOf = (t) => { if (!values.has(t.id)) values.set(t.id, startValues(t)); return values.get(t.id); };
+
+  function drawList() {
+    const pick = (t) => { const b = make('button', { type: 'button', className: 'pick', textContent: t.name, onclick: () => choose(t) }); b.setAttribute('aria-pressed', String(!editing && t.id === current.id)); return b; };
+    $('builtin').replaceChildren(...TEMPLATES.map(pick));
+    $('own').replaceChildren(...own.map(pick));
+  }
+
+  function drawPrompt() {
+    const shown = editing ? ownTemplate('', { name: 'x', text: $('text').value }) : current;
+    const text = shown ? promptOf(shown, editing ? {} : valuesOf(shown)) : '';
+    const parts = text.split(/(\{\p{L}[^{}\n]{0,39}\})/u).map((p, i) => (i % 2 ? make('mark', { textContent: p }) : p));
+    $('prompt').replaceChildren(...(text ? parts : ['Câu prompt của mẫu hiện ở đây.']));
+    $('said').textContent = '';
+    $('failed').textContent = '';
+  }
+
+  /** Tên ticket của mã vừa gõ, để biết không gõ nhầm. Chỉ để xem: không tra được thì câu prompt vẫn dùng được. */
+  const asked = new WeakMap(); // đếm theo từng ô: mẫu có hai ô ticket thì ô này không huỷ lượt tra của ô kia
+  function lookUp(box, keys) {
+    const turn = (asked.get(box) || 0) + 1;
+    asked.set(box, turn);
+    box.replaceChildren();
+    if (!keys.length) return;
+    setTimeout(async () => {
+      if (turn !== asked.get(box)) return;
+      try {
+        const { issues } = await bow('jira.search', { keys });
+        if (turn !== asked.get(box)) return;
+        box.replaceChildren(...keys.map((key) => {
+          const hit = issues.find((i) => i.key === key);
+          return make('li', {}, make('b', { textContent: key }), hit ? ` ${hit.summary} · ${hit.status}` : ' không thấy trong Jira của dự án, xem lại mã.');
+        }));
+      } catch (e) {
+        if (turn === asked.get(box)) box.replaceChildren(make('li', { textContent: `Chưa tra được tên ticket: ${e.message} Câu prompt vẫn dùng được.` }));
+      }
+    }, 500);
+  }
+
+  function drawField(f, v) {
+    const id = `f-${f.id}`;
+    const el = f.kind === 'choice' ? make('select', { id }, ...f.options.map((o) => make('option', { value: o, textContent: o }))) : make(f.kind === 'long' ? 'textarea' : 'input', { id, placeholder: f.hint || '' });
+    if (f.kind === 'check') { el.type = 'checkbox'; el.checked = v[f.id]; } else el.value = v[f.id];
+    const error = make('p', { className: 'bad', id: `${id}-error` });
+    el.setAttribute('aria-describedby', error.id);
+    const tickets = make('ul', { className: 'tickets' });
+    const change = () => {
+      v[f.id] = f.kind === 'check' ? el.checked : el.value;
+      if (f.kind === 'ticket') { ticket = el.value; lookUp(tickets, keysIn(el.value)); }
+      if (valueOf(f, v)) { error.textContent = ''; el.removeAttribute('aria-invalid'); }
+      drawPrompt();
+    };
+    el.addEventListener('input', change);
+    // Khung cách ly chặn biểu mẫu nên Enter tự nghe ở đây.
+    if (el.tagName === 'INPUT' && f.kind !== 'check') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); draft(); } });
+    if (f.kind === 'ticket') lookUp(tickets, keysIn(el.value));
+    const label = make('label', { htmlFor: id }, ...(f.kind === 'check' ? [el, f.label] : [f.label, ...(f.need || f.kind === 'choice' ? [] : [make('i', { textContent: ' (không bắt buộc)' })])]));
+    return make('div', { className: f.kind === 'check' ? 'field check' : 'field' }, label, ...(f.kind === 'check' ? [] : [el]), ...(f.kind === 'ticket' ? [tickets] : []), error);
+  }
+
+  function choose(t) {
+    editing = null;
+    current = t;
+    const v = valuesOf(t);
+    // Mẫu có hai ô ticket thì không đoán mã nào vào ô nào.
+    const keys = t.fields.filter((f) => f.kind === 'ticket');
+    if (ticket && keys.length === 1) v[keys[0].id] = ticket;
+    $('fill').hidden = false;
+    $('editor').hidden = true;
+    $('acts').hidden = false;
+    $('name').textContent = t.name;
+    $('when').textContent = t.when || (t.by ? `Mẫu của dự án, ${t.by} lưu.` : 'Mẫu của dự án.');
+    $('next').textContent = t.note || 'Bấm "Đưa vào ô chat": bow điền câu này vào khung soạn, bạn đọc lại rồi tự gửi.';
+    const mine = own.includes(t);
+    $('copy-own').hidden = mine;
+    $('edit').hidden = $('remove').hidden = !mine;
+    $('remove').textContent = 'Xoá mẫu';
+    $('own-error').textContent = '';
+    $('fields').replaceChildren(...t.fields.map((f) => drawField(f, v)));
+    drawList();
+    drawPrompt();
+  }
+
+  /** Còn ô bắt buộc trống thì chỉ ra ô đó, không đưa câu dở vào ô chat. */
+  function ready() {
+    const need = missing(current, valuesOf(current));
+    for (const f of need) {
+      $(`f-${f.id}-error`).textContent = f.kind === 'ticket' ? 'Dán mã ticket, vd ABC-123.' : `Điền ô "${f.label}".`;
+      $(`f-${f.id}`).setAttribute('aria-invalid', 'true');
+    }
+    if (need.length) $(`f-${need[0].id}`).focus();
+    return !need.length;
+  }
+
+  async function draft() {
+    if (!ready() || $('draft').disabled) return;
+    $('draft').disabled = true;
+    $('failed').textContent = '';
+    try {
+      await bow('chat.draft', { text: promptOf(current, valuesOf(current)) });
+      $('said').textContent = 'Đã điền vào ô chat.';
+    } catch (e) {
+      $('failed').textContent = e.message;
+    }
+    $('draft').disabled = false;
+  }
+  $('draft').onclick = draft;
+
+  $('copy').onclick = () => {
+    if (!ready()) return;
+    // Khung cách ly không có navigator.clipboard: chép qua một ô chữ tạm.
+    const box = make('textarea', { value: promptOf(current, valuesOf(current)) });
+    document.body.append(box);
+    box.select();
+    const done = document.execCommand('copy');
+    box.remove();
+    $('said').textContent = done ? 'Đã chép câu prompt.' : '';
+    $('failed').textContent = done ? '' : 'Trình duyệt không cho chép. Bôi đen câu prompt rồi bấm ⌘C hoặc Ctrl+C.';
+  };
+
+  function openEditor(key, name, text) {
+    editing = { key };
+    $('fill').hidden = true;
+    $('editor').hidden = false;
+    $('acts').hidden = true;
+    $('editor-name').textContent = key ? 'Sửa mẫu' : 'Thêm mẫu';
+    $('next').textContent = 'Chỗ tô màu là ô sẽ phải điền mỗi lần dùng.';
+    $('title').value = name;
+    $('text').value = text;
+    $('save-error').textContent = '';
+    drawList();
+    drawPrompt();
+    $('title').focus();
+  }
+  $('add').onclick = () => openEditor('', '', '');
+  $('copy-own').onclick = () => openEditor('', `${current.name} (riêng)`, toOwn(current, valuesOf(current)));
+  $('edit').onclick = () => openEditor(current.id, current.name, current.text);
+  $('cancel').onclick = () => choose(current);
+  $('title').oninput = $('text').oninput = () => { $('save-error').textContent = ''; drawPrompt(); };
+
+  $('save').onclick = async () => {
+    const value = { name: $('title').value.trim(), text: $('text').value.trim() };
+    if (!ownTemplate('', value)) {
+      $('save-error').textContent = value.name ? 'Viết câu prompt của mẫu.' : 'Đặt tên cho mẫu.';
+      $(value.name ? 'text' : 'title').focus();
+      return;
+    }
+    const key = editing.key || `mau-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    $('save').disabled = true;
+    $('save-error').textContent = '';
+    try {
+      await bow('data.set', { key, value });
+      values.delete(key); // ô của mẫu có thể đã khác
+      await loadOwn();
+      choose(own.find((t) => t.id === key) || TEMPLATES[0]);
+    } catch (e) {
+      $('save-error').textContent = e.message;
+    }
+    $('save').disabled = false;
+  };
+
+  // `confirm` bị khung cách ly chặn: bấm hai lần mới xoá. Nháy đúp (`detail` 2) không tính là lần thứ hai: mẫu là của cả dự án.
+  $('remove').onclick = async (e) => {
+    if (e.detail > 1) return;
+    if ($('remove').textContent === 'Xoá mẫu') {
+      $('remove').textContent = 'Bấm lần nữa để xoá cho cả dự án';
+      return;
+    }
+    $('remove').disabled = true;
+    try {
+      await bow('data.remove', { key: current.id });
+      await loadOwn();
+      choose(TEMPLATES[0]);
+    } catch (e) {
+      $('own-error').textContent = e.message;
+      $('remove').textContent = 'Xoá mẫu';
+    }
+    $('remove').disabled = false;
+  };
+
+  async function loadOwn() {
+    $('own-retry').hidden = true;
+    const { items } = await bow('data.get');
+    own = Object.entries(items).flatMap(([key, { value, by }]) => { const t = key.startsWith('mau-') && ownTemplate(key, value); return t ? [Object.assign(t, { by })] : []; }).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    $('own-note').textContent = own.length ? '' : 'Chưa có mẫu nào. Câu nào bạn hay gõ lại thì thêm vào đây.';
+    drawList();
+  }
+  const firstLoad = () => loadOwn().catch((e) => {
+    $('own-note').textContent = `Chưa đọc được mẫu của dự án: ${e.message}`;
+    $('own-retry').hidden = false;
+  });
+  $('own-retry').onclick = firstLoad;
+
+  choose(current);
+  firstLoad();
+  // Khung vừa mở chưa chắc đang giữ bàn phím của người dùng; con trỏ đặt sẵn để dán mã ngay.
+  $('f-ticket').focus();
+</script>
+</html>

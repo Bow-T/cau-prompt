@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 1,
+  "id": "bow-t.cau-prompt",
+  "name": { "vi": "Câu prompt", "en": "Prompt builder" },
+  "version": "1.0.0",
+  "description": {
+    "vi": "Chọn việc, dán mã ticket, có ngay câu prompt đầy đủ. Bấm một nút là vào ô chat. Thêm được mẫu riêng của dự án.",
+    "en": "Pick a job, paste a ticket key and get a complete prompt (in Vietnamese). One click puts it in the chat box. Add your project's own templates."
+  },
+  "license": "MIT",
+  "repository": "https://github.com/Bow-T/cau-prompt",
+  "contributes": {
+    "screens": [
+      {
+        "id": "cau-prompt",
+        "title": { "vi": "Câu prompt", "en": "Prompts" },
+        "icon": "magic",
+        "group": "work",
+        "entry": "ui/index.html"
+      }
+    ]
+  },
+  "permissions": ["chat.draft", "jira.search", "data"]
+}
